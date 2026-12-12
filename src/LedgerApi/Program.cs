@@ -1,6 +1,5 @@
 using LedgerApi.Domain;
-using LedgerApi.Features.Audit;
-using LedgerApi.Features.System;
+using LedgerApi.Features.Rates;
 using LedgerApi.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
@@ -9,10 +8,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Ledger") ?? "Data Source=ledger.db"));
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(NbuExchangeRateService.HttpClientName, client =>
+    client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddScoped<NbuExchangeRateService>();
 builder.Services.AddScoped<RequestLoggingMiddleware>();
 builder.Services.AddScoped<ApiKeyAuthenticationMiddleware>();
 builder.Services.AddApiKeyRateLimiting();
-builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddControllers();
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
@@ -48,8 +51,7 @@ app.UseRateLimiter();
 app.UseSwagger();
 app.UseSwaggerUI();
 
-app.MapSystemEndpoints();
-app.MapAuditEndpoints();
+app.MapControllers();
 
 app.Run();
 
