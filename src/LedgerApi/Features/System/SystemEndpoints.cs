@@ -54,7 +54,9 @@ public static class SystemEndpoints
                         authentication = metadata?.RequiresApiKey == true || path.StartsWith("/api/", StringComparison.Ordinal)
                             ? "X-API-Key"
                             : "Public",
-                        description = metadata?.Description ?? string.Empty
+                        description = metadata?.Description
+                            ?? endpoint.Metadata.GetMetadata<IEndpointDescriptionMetadata>()?.Description
+                            ?? string.Empty
                     };
                 })
                 .OrderBy(route => route.path, StringComparer.Ordinal)
