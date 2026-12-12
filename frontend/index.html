@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c12">
+  <meta name="description" content="A clear view of your multi-currency ledger.">
+  <title>Ledger — Fintech Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Ledger dashboard home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M7 8.5h11.5a6.5 6.5 0 0 1 0 13H7v-13Z" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M7 15.5h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">ledger<span class="brand-period">.</span></span>
+      </a>
+
+      <div class="topbar-center">
+        <div class="connection-chip">
+          <span id="connectionDot" class="connection-dot"></span>
+          <span id="connectionState">Connecting</span>
+        </div>
+        <div class="api-indicator">
+          <span class="eyebrow">API BASE</span>
+          <code id="apiBaseUrl">https://api.myroslav-diakunchak.politechlinux.webuniverseua.com</code>
+        </div>
+        <div class="version-badge" title="Application version and build commit">
+          <span class="version-icon" aria-hidden="true">✦</span>
+          <span id="versionLabel">v— · loading</span>
+        </div>
+      </div>
+
+      <div class="key-control">
+        <label class="eyebrow" for="apiKeyInput">API KEY</label>
+        <div class="key-input-wrap">
+          <input id="apiKeyInput" type="password" value="dev-frontend-key-2026" autocomplete="off" spellcheck="false" aria-label="X-API-Key">
+          <button id="toggleKeyVisibility" class="icon-button" type="button" aria-label="Show API key" title="Show API key">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/></svg>
+          </button>
+          <button id="connectButton" class="connect-button" type="button">Connect</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-intro">
+        <div>
+          <p class="eyebrow intro-eyebrow"><span class="intro-line"></span> PERSONAL FINANCE, IN FOCUS</p>
+          <h1>Move with <span>clarity.</span></h1>
+          <p class="intro-copy">Your money, across every currency and every wallet.</p>
+        </div>
+        <button id="refreshButton" class="refresh-button" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 9a7 7 0 0 1 12-2L20 9M4 15l2.5 2a7 7 0 0 0 12-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Refresh data</span>
+        </button>
+      </section>
+
+      <section class="portfolio-card panel" aria-labelledby="portfolioTitle">
+        <div class="portfolio-glow" aria-hidden="true"></div>
+        <div class="portfolio-main">
+          <div class="section-kicker"><span class="kicker-dot"></span> TOTAL PORTFOLIO</div>
+          <div class="portfolio-heading-row">
+            <h2 id="portfolioTitle" class="portfolio-total" aria-live="polite">—</h2>
+            <span id="portfolioBaseLabel" class="portfolio-currency">UAH</span>
+          </div>
+          <p class="portfolio-caption">Across all active wallets <span class="caption-separator">·</span> <span id="portfolioWalletCount">— wallets</span></p>
+          <div class="currency-switcher" role="group" aria-label="Portfolio base currency">
+            <button type="button" class="currency-option is-active" data-base-currency="UAH" aria-pressed="true">UAH</button>
+            <button type="button" class="currency-option" data-base-currency="USD" aria-pressed="false">USD</button>
+            <button type="button" class="currency-option" data-base-currency="EUR" aria-pressed="false">EUR</button>
+          </div>
+        </div>
+        <div class="portfolio-divider" aria-hidden="true"></div>
+        <div class="rates-panel">
+          <div class="rates-heading">
+            <div>
+              <p class="section-kicker">MARKET SNAPSHOT</p>
+              <h3>Official exchange rates</h3>
+            </div>
+            <span id="rateSourceBadge" class="source-badge source-pending"><span class="source-dot"></span> LOADING</span>
+          </div>
+          <div id="rateStrip" class="rate-strip" aria-live="polite">
+            <span class="muted-copy">Fetching NBU rates…</span>
+          </div>
+          <p class="rates-footnote"><span class="live-pulse"></span> Rates referenced to UAH <span id="ratesUpdated">Updates every 15 min</span></p>
+        </div>
+      </section>
+
+      <section class="section-block" aria-labelledby="walletsTitle">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR MONEY, ORGANIZED</p>
+            <div class="heading-with-count">
+              <h2 id="walletsTitle">Wallets</h2>
+              <span id="walletCount" class="count-pill">—</span>
+            </div>
+          </div>
+          <button id="newWalletButton" class="primary-button" type="button">
+            <span class="plus-icon" aria-hidden="true">+</span> New wallet
+          </button>
+        </div>
+        <div id="walletGrid" class="wallet-grid" aria-live="polite">
+          <div class="empty-card loading-card"><span class="loading-shimmer"></span></div>
+          <div class="empty-card loading-card"><span class="loading-shimmer"></span></div>
+          <div class="empty-card loading-card"><span class="loading-shimmer"></span></div>
+        </div>
+      </section>
+
+      <section class="section-block operations-section" aria-labelledby="operationsTitle">
+        <div class="section-heading compact-heading">
+          <div>
+            <p class="eyebrow">MOVE MONEY WITH CONFIDENCE</p>
+            <h2 id="operationsTitle">Quick operation</h2>
+          </div>
+          <span class="secure-note"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2m-8 0h9v7h-9V7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg> Protected by API key</span>
+        </div>
+
+        <div class="panel operation-panel">
+          <div class="operation-tabs" role="tablist" aria-label="Choose operation">
+            <button class="operation-tab is-active" type="button" role="tab" id="tab-exchange" aria-selected="true" aria-controls="panel-exchange" data-operation-tab="exchange">
+              <span class="tab-icon exchange-icon" aria-hidden="true">↗</span> Exchange
+            </button>
+            <button class="operation-tab" type="button" role="tab" id="tab-deposit" aria-selected="false" aria-controls="panel-deposit" data-operation-tab="deposit">
+              <span class="tab-icon deposit-icon" aria-hidden="true">↓</span> Deposit
+            </button>
+            <button class="operation-tab" type="button" role="tab" id="tab-withdraw" aria-selected="false" aria-controls="panel-withdraw" data-operation-tab="withdraw">
+              <span class="tab-icon withdraw-icon" aria-hidden="true">↑</span> Withdraw
+            </button>
+          </div>
+
+          <form id="exchangeForm" class="operation-form" role="tabpanel" aria-labelledby="tab-exchange" data-operation-panel="exchange">
+            <div class="exchange-fields">
+              <label class="field">
+                <span>From wallet</span>
+                <select id="exchangeFromWallet" required></select>
+              </label>
+              <button id="swapWalletsButton" class="swap-button" type="button" aria-label="Swap source and destination wallets" title="Swap wallets">↔</button>
+              <label class="field">
+                <span>To wallet</span>
+                <select id="exchangeToWallet" required></select>
+              </label>
+              <label class="field amount-field">
+                <span>Amount to exchange</span>
+                <div class="input-with-suffix"><input id="exchangeAmount" type="number" min="0.0001" step="0.0001" placeholder="0.00" required><span id="exchangeCurrencySuffix">UAH</span></div>
+              </label>
+            </div>
+            <div class="form-footer">
+              <div id="exchangePreview" class="exchange-preview" aria-live="polite">
+                <span class="preview-label">ESTIMATED RECEIPT</span>
+                <strong id="exchangePreviewAmount">Select wallets to preview</strong>
+                <span id="exchangePreviewRate" class="preview-rate">Based on current NBU cross-rate</span>
+              </div>
+              <button class="primary-button submit-button" type="submit"><span>Exchange funds</span><span aria-hidden="true">↗</span></button>
+            </div>
+          </form>
+
+          <form id="depositForm" class="operation-form" role="tabpanel" aria-labelledby="tab-deposit" data-operation-panel="deposit" hidden>
+            <div class="simple-operation-fields">
+              <label class="field">
+                <span>Deposit to</span>
+                <select id="depositWallet" required></select>
+              </label>
+              <label class="field">
+                <span>Amount</span>
+                <div class="input-with-suffix"><input id="depositAmount" type="number" min="0.0001" step="0.0001" placeholder="0.00" required><span id="depositCurrencySuffix">—</span></div>
+              </label>
+              <div class="operation-hint"><span class="hint-check">✓</span><span>A unique idempotency key is generated for each deposit.</span></div>
+            </div>
+            <div class="form-footer">
+              <div class="exchange-preview"><span class="preview-label">SECURE DEPOSIT</span><strong>Wallet balance updates instantly</strong><span class="preview-rate">Duplicate submissions are safely recognized</span></div>
+              <button class="primary-button submit-button" type="submit"><span>Deposit funds</span><span aria-hidden="true">↓</span></button>
+            </div>
+          </form>
+
+          <form id="withdrawForm" class="operation-form" role="tabpanel" aria-labelledby="tab-withdraw" data-operation-panel="withdraw" hidden>
+            <div class="simple-operation-fields">
+              <label class="field">
+                <span>Withdraw from</span>
+                <select id="withdrawWallet" required></select>
+              </label>
+              <label class="field">
+                <span>Amount</span>
+                <div class="input-with-suffix"><input id="withdrawAmount" type="number" min="0.0001" step="0.0001" placeholder="0.00" required><span id="withdrawCurrencySuffix">—</span></div>
+              </label>
+              <div class="operation-hint"><span class="hint-check">✓</span><span>Balance and active monthly spending limits are checked.</span></div>
+            </div>
+            <div class="form-footer">
+              <div class="exchange-preview"><span class="preview-label">WALLET SAFETY</span><strong>Every withdrawal is validated</strong><span class="preview-rate">Limits apply to the current UTC calendar month</span></div>
+              <button class="primary-button submit-button" type="submit"><span>Withdraw funds</span><span aria-hidden="true">↑</span></button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="section-block activity-section" aria-label="Activity and audit">
+        <div class="panel activity-panel">
+          <div class="activity-header">
+            <div class="activity-tabs" role="tablist" aria-label="Activity views">
+              <button class="activity-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="historyPanel" data-activity-tab="history">Ledger history</button>
+              <button class="activity-tab" type="button" role="tab" aria-selected="false" aria-controls="auditPanel" data-activity-tab="audit">API audit <span class="audit-lock" aria-hidden="true">⌁</span></button>
+            </div>
+            <label id="historyFilterWrap" class="filter-select-wrap">
+              <span class="sr-only">Filter ledger by wallet</span>
+              <select id="historyWalletFilter" aria-label="Filter operations by wallet"><option value="">All wallets</option></select>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </label>
+          </div>
+
+          <div id="historyPanel" class="activity-content" role="tabpanel">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ACTIVITY</th><th>WALLET</th><th>DATE &amp; TIME</th><th class="align-right">AMOUNT</th></tr></thead>
+                <tbody id="operationsTableBody"><tr><td colspan="4" class="table-empty">Loading ledger history…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="auditPanel" class="activity-content" role="tabpanel" hidden>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>REQUEST</th><th>CLIENT</th><th>TIME</th><th>STATUS</th><th class="align-right">DURATION</th></tr></thead>
+                <tbody id="auditTableBody"><tr><td colspan="5" class="table-empty">Loading audit logs…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="activity-footer"><span id="activitySummary">Latest activity</span><span class="privacy-note"><span class="privacy-dot"></span> Your data stays yours</span></div>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>LEDGER <span class="brand-period">·</span> MULTI-CURRENCY CONTROL</span>
+        <span>Rates from the National Bank of Ukraine</span>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="walletDialog" class="wallet-dialog" aria-labelledby="walletDialogTitle">
+    <form id="walletForm" method="dialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">ADD A NEW ACCOUNT</p>
+          <h2 id="walletDialogTitle">Create wallet</h2>
+        </div>
+        <button id="closeWalletDialog" class="icon-button close-dialog" type="button" aria-label="Close dialog">×</button>
+      </div>
+      <label class="field"><span>Wallet name</span><input id="newWalletName" type="text" maxlength="100" placeholder="e.g. Travel fund" required></label>
+      <label class="field"><span>Currency</span>
+        <select id="newWalletCurrency" required>
+          <option value="UAH">UAH — Ukrainian hryvnia</option>
+          <option value="USD">USD — US dollar</option>
+          <option value="EUR">EUR — Euro</option>
+          <option value="PLN">PLN — Polish złoty</option>
+          <option value="GBP">GBP — British pound</option>
+          <option value="CHF">CHF — Swiss franc</option>
+        </select>
+      </label>
+      <p class="dialog-note">Your new wallet starts with a zero balance.</p>
+      <div class="dialog-actions">
+        <button id="cancelWalletDialog" class="secondary-button" type="button">Cancel</button>
+        <button class="primary-button" type="submit"><span>Create wallet</span><span aria-hidden="true">↗</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
