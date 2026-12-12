@@ -1,4 +1,5 @@
 using LedgerApi.Domain;
+using LedgerApi.Features.Operations;
 using LedgerApi.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,12 +10,6 @@ namespace LedgerApi.Features.Wallets;
 [Route("api/wallets")]
 public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
 {
-    private static readonly string[] OutgoingOperationTypes =
-    [
-        LedgerOperationTypes.Withdrawal,
-        LedgerOperationTypes.ExchangeDebit
-    ];
-
     [HttpGet]
     [EndpointCatalogMetadata("Lists wallets with this month's outgoing totals and active spending limits.", true)]
     public async Task<IActionResult> GetWallets(CancellationToken cancellationToken)
@@ -30,12 +25,12 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
         }
 
         var walletIds = wallets.Select(wallet => wallet.Id).ToArray();
-        var (monthStartUtc, nextMonthStartUtc) = GetCurrentUtcMonthBounds();
+        var (monthStartUtc, nextMonthStartUtc) = LedgerOperationConventions.GetCurrentUtcMonthBounds();
         var outgoingOperations = await dbContext.LedgerOperations
             .AsNoTracking()
             .Where(operation =>
                 walletIds.Contains(operation.WalletId)
-                && OutgoingOperationTypes.Contains(operation.OperationType)
+                && LedgerOperationConventions.OutgoingOperationTypes.Contains(operation.OperationType)
                 && operation.CreatedAtUtc >= monthStartUtc
                 && operation.CreatedAtUtc < nextMonthStartUtc)
             .Select(operation => new { operation.WalletId, operation.Amount })
@@ -195,12 +190,12 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
         Wallet wallet,
         CancellationToken cancellationToken)
     {
-        var (monthStartUtc, nextMonthStartUtc) = GetCurrentUtcMonthBounds();
+        var (monthStartUtc, nextMonthStartUtc) = LedgerOperationConventions.GetCurrentUtcMonthBounds();
         var outgoingAmounts = await dbContext.LedgerOperations
             .AsNoTracking()
             .Where(operation =>
                 operation.WalletId == wallet.Id
-                && OutgoingOperationTypes.Contains(operation.OperationType)
+                && LedgerOperationConventions.OutgoingOperationTypes.Contains(operation.OperationType)
                 && operation.CreatedAtUtc >= monthStartUtc
                 && operation.CreatedAtUtc < nextMonthStartUtc)
             .Select(operation => operation.Amount)
@@ -222,12 +217,5 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
             wallet.CreatedAtUtc,
             outgoingAmounts.Sum(),
             activeLimits);
-    }
-
-    private static (DateTime MonthStartUtc, DateTime NextMonthStartUtc) GetCurrentUtcMonthBounds()
-    {
-        var now = DateTime.UtcNow;
-        var monthStartUtc = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        return (monthStartUtc, monthStartUtc.AddMonths(1));
     }
 }

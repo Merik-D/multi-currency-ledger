@@ -2,8 +2,11 @@ namespace LedgerApi.Domain;
 
 public static class LedgerOperationTypes
 {
+    public const string Deposit = "DEPOSIT";
     public const string Withdrawal = "WITHDRAW";
     public const string ExchangeDebit = "EXCHANGE_DEBIT";
+    public const string ExchangeOut = "EXCHANGE_OUT";
+    public const string ExchangeIn = "EXCHANGE_IN";
 }
 
 public sealed class LedgerOperation

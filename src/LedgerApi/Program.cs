@@ -9,6 +9,21 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Ledger") ?? "Data Source=ledger.db"));
 builder.Services.AddMemoryCache();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy => policy
+        .SetIsOriginAllowed(origin =>
+            string.Equals(
+                origin,
+                "https://myroslav-diakunchak.politechlinux.webuniverseua.com",
+                StringComparison.OrdinalIgnoreCase)
+            || (Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                && uri.Scheme == Uri.UriSchemeHttp
+                && (string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(uri.Host, "127.0.0.1", StringComparison.Ordinal))))
+        .AllowAnyMethod()
+        .AllowAnyHeader());
+});
 builder.Services.AddHttpClient(NbuExchangeRateService.HttpClientName, client =>
     client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<NbuExchangeRateService>();
@@ -45,6 +60,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
     await context.Response.WriteAsJsonAsync(new { error = "An unexpected server error occurred." });
 }));
+app.UseCors("Frontend");
 app.UseMiddleware<ApiKeyAuthenticationMiddleware>();
 app.UseRateLimiter();
 

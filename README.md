@@ -8,7 +8,7 @@
 
 ## Архітектура та технології
 
-- **Backend:** C# / ASP.NET Core (.NET 10), Minimal APIs, EF Core + SQLite (`ledger.db`).
+- **Backend:** C# / ASP.NET Core (.NET 10) MVC controllers, EF Core + SQLite (`ledger.db`).
 - **Frontend:** Статичний SPA-дашборд (`HTML5`, `CSS3`, `Vanilla JS`) без зовнішніх збірок, обслуговується напряму Nginx.
 - **Зовнішнє джерело даних:** Офіційний JSON API курсів валют НБУ (`https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json`) з дворівневим кешуванням (`IMemoryCache` + таблиця `CachedRates` у SQLite для автономної роботи при недоступності НБУ).
 - **Безпека та моніторинг:**
@@ -16,6 +16,7 @@
   - Фіксований Rate Limiting на кожен API-ключ (`429 Too Many Requests`).
   - Журналювання всіх вхідних запитів у таблицю `RequestLogs`.
   - Публічні службові ендпоінти `/health`, `/version` (із автоматичним хешем Git-коміту) та `/endpoints` (+ Swagger UI).
+  - CORS дозволяє production frontend та локальні origins `http://localhost:*` і `http://127.0.0.1:*`.
 
 ## Карта ендпоінтів
 
