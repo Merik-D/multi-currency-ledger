@@ -38,6 +38,19 @@ public sealed class SystemController(AppDbContext dbContext) : ControllerBase
         });
     }
 
+    [HttpGet("/about")]
+    [EndpointCatalogMetadata("Returns project and student information.", false)]
+    public IActionResult About()
+    {
+        return Ok(new
+        {
+            student = "Myroslav Diakunchak",
+            group = "КІСК-12",
+            course = "Network Information Technologies",
+            project = "Multi-Currency Ledger API"
+        });
+    }
+
     [HttpGet("/endpoints")]
     [EndpointCatalogMetadata(
         "Lists registered routes, methods, access requirements, and descriptions.",
