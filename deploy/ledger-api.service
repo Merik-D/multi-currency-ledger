@@ -1,0 +1,18 @@
+[Unit]
+Description=Multi-Currency Ledger API (.NET 10)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ledger-api
+ExecStart=/usr/bin/dotnet /opt/ledger-api/LedgerApi.dll --urls http://127.0.0.1:5000
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+SyslogIdentifier=ledger-api
+User=azureuser
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+
+[Install]
+WantedBy=multi-user.target

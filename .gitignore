@@ -1,0 +1,28 @@
+## .NET / Visual Studio / Rider
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+*.cache
+*.dll
+*.exe
+*.pdb
+.vs/
+.idea/
+*.csproj.user
+
+## SQLite databases & local env
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+appsettings.Development.json
+.env
+
+## OS / Logs
+.DS_Store
+Thumbs.db
+*.log
