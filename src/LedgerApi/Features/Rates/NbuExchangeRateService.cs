@@ -17,7 +17,7 @@ public sealed class NbuExchangeRateService(
     private const string NbuRatesUrl = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json";
     private static readonly TimeSpan MemoryCacheDuration = TimeSpan.FromMinutes(15);
     private static readonly SemaphoreSlim RefreshLock = new(1, 1);
-    private static readonly string[] SupportedCurrencies = ["UAH", "USD", "EUR", "PLN", "GBP", "CHF"];
+    private static readonly string[] SupportedCurrencies = CurrencyCodes.All.ToArray();
 
     public async Task<ExchangeRatesResponse> GetRatesAsync(CancellationToken cancellationToken = default)
     {
@@ -107,9 +107,8 @@ public sealed class NbuExchangeRateService(
 
         foreach (var record in records)
         {
-            if (record.CurrencyCode is null
-                || !SupportedCurrencies.Contains(record.CurrencyCode, StringComparer.OrdinalIgnoreCase)
-                || string.Equals(record.CurrencyCode, "UAH", StringComparison.OrdinalIgnoreCase))
+            if (!CurrencyCodes.TryNormalize(record.CurrencyCode, out var currencyCode)
+                || string.Equals(currencyCode, "UAH", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -119,7 +118,7 @@ public sealed class NbuExchangeRateService(
                 throw new InvalidDataException($"NBU returned an invalid rate for {record.CurrencyCode}.");
             }
 
-            ratesByCurrency[record.CurrencyCode] = record.RateToUah;
+            ratesByCurrency[currencyCode] = record.RateToUah;
         }
 
         var missingCurrencies = SupportedCurrencies.Where(currency => !ratesByCurrency.ContainsKey(currency)).ToArray();
@@ -198,15 +197,11 @@ public sealed class NbuExchangeRateService(
 
     private static string NormalizeCurrency(string currency, string parameterName)
     {
-        if (string.IsNullOrWhiteSpace(currency))
+        if (!CurrencyCodes.TryNormalize(currency, out var normalizedCurrency))
         {
-            throw new ArgumentException("Currency code is required.", parameterName);
-        }
-
-        var normalizedCurrency = currency.Trim().ToUpperInvariant();
-        if (!SupportedCurrencies.Contains(normalizedCurrency, StringComparer.Ordinal))
-        {
-            throw new ArgumentException($"Unsupported currency '{currency}'.", parameterName);
+            throw new ArgumentException(
+                $"Unsupported currency '{currency}'. Supported values: {string.Join(", ", SupportedCurrencies)}.",
+                parameterName);
         }
 
         return normalizedCurrency;

@@ -1,5 +1,11 @@
 namespace LedgerApi.Domain;
 
+public static class LedgerOperationTypes
+{
+    public const string Withdrawal = "WITHDRAW";
+    public const string ExchangeDebit = "EXCHANGE_DEBIT";
+}
+
 public sealed class LedgerOperation
 {
     public long Id { get; set; }
