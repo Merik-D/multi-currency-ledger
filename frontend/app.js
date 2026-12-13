@@ -2,7 +2,7 @@
   "use strict";
 
   const PRODUCTION_API = "https://api.myroslav-diakunchak.politechlinux.webuniverseua.com";
-  const LOCAL_API = "http://localhost:5000";
+  const LOCAL_API = "https://localhost:7093";
   const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
   const API_BASE_URL = LOCAL_HOSTS.has(window.location.hostname) ? LOCAL_API : PRODUCTION_API;
   const CURRENCIES = ["UAH", "USD", "EUR", "PLN", "GBP", "CHF"];
@@ -12,7 +12,9 @@
     portfolio: null,
     baseCurrency: "UAH",
     operations: [],
-    auditLogs: []
+    auditLogs: [],
+    activeActivityTab: "history",
+    activityPeriod: "all"
   };
 
   const $ = (id) => document.getElementById(id);
@@ -54,8 +56,16 @@
     }
   }
 
+  function parseUtcDate(value) {
+    if (!value) return new Date(NaN);
+    if (value instanceof Date) return value;
+    const raw = String(value).trim();
+    const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    return new Date(hasZone ? raw : `${raw}Z`);
+  }
+
   function formatDate(value) {
-    const date = new Date(value);
+    const date = parseUtcDate(value);
     if (Number.isNaN(date.getTime())) return "—";
     return new Intl.DateTimeFormat("uk-UA", {
       day: "2-digit",
@@ -63,6 +73,28 @@
       hour: "2-digit",
       minute: "2-digit"
     }).format(date);
+  }
+
+  function matchesPeriod(isoDate, period) {
+    if (period === "all") return true;
+
+    const timestamp = parseUtcDate(isoDate).getTime();
+    const now = Date.now();
+    if (!Number.isFinite(timestamp) || timestamp > now + 5000) return false;
+
+    if (period === "today") {
+      const localMidnight = new Date();
+      localMidnight.setHours(0, 0, 0, 0);
+      return timestamp >= localMidnight.getTime();
+    }
+
+    const durations = {
+      "1h": 60 * 60 * 1000,
+      "7d": 7 * 24 * 60 * 60 * 1000,
+      "30d": 30 * 24 * 60 * 60 * 1000
+    };
+    const duration = durations[period];
+    return duration !== undefined && timestamp >= now - duration;
   }
 
   function apiErrorMessage(status, payload, retryAfter) {
@@ -176,7 +208,7 @@
     sourceBadge(state.rates.source);
 
     const latest = rates.reduce((date, rate) => {
-      const candidate = new Date(rate.updatedAtUtc);
+      const candidate = parseUtcDate(rate.updatedAtUtc);
       return Number.isNaN(candidate.getTime()) || candidate < date ? date : candidate;
     }, new Date(0));
     $("ratesUpdated").textContent = latest.getTime() ? `As of ${formatDate(latest.toISOString())}` : "Updates every 15 min";
@@ -293,32 +325,35 @@
 
   function renderOperations() {
     const body = $("operationsTableBody");
-    if (!state.operations.length) {
+    const visibleOperations = state.operations.filter((operation) =>
+      matchesPeriod(operation.createdAtUtc, state.activityPeriod));
+    if (!visibleOperations.length) {
       body.innerHTML = '<tr><td colspan="4" class="table-empty">No operations match this filter.</td></tr>';
-      return;
+    } else {
+      body.innerHTML = visibleOperations.map((operation) => {
+        const type = operation.operationType || "";
+        const isOutgoing = type === "WITHDRAW" || type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT";
+        const kindClass = type === "WITHDRAW" ? "kind-withdraw" : type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT" ? "kind-exchange-out" : type === "EXCHANGE_IN" ? "kind-exchange-in" : "";
+        const isWalletEvent = type === "WALLET_CREATED" || type === "WALLET_CLOSED";
+        const label = ({
+          WALLET_CREATED: "Wallet created",
+          WALLET_CLOSED: "Wallet closed",
+          DEPOSIT: "Deposit",
+          WITHDRAW: "Withdrawal",
+          EXCHANGE_OUT: "Exchange out",
+          EXCHANGE_IN: "Exchange in",
+          EXCHANGE_DEBIT: "Exchange out"
+        })[type] || type.replace(/_/g, " ");
+        const sign = isOutgoing ? "−" : "+";
+        return `<tr>
+          <td><span class="activity-kind ${kindClass} ${isWalletEvent ? "kind-wallet-event" : ""}">${escapeHtml(label)}</span>${operation.description ? `<span class="type-label operation-note">${escapeHtml(operation.description)}</span>` : ""}</td>
+          <td>${escapeHtml(operation.walletName)} <span class="type-label">· ${escapeHtml(operation.currencyCode)}</span></td>
+          <td>${escapeHtml(formatDate(operation.createdAtUtc))}</td>
+          <td class="align-right"><span class="operation-amount ${isOutgoing ? "is-outgoing" : ""}">${isWalletEvent ? "—" : `${sign}${escapeHtml(formatMoney(operation.amount, operation.currencyCode))}`}</span></td>
+        </tr>`;
+      }).join("");
     }
-    body.innerHTML = state.operations.map((operation) => {
-      const type = operation.operationType || "";
-      const isOutgoing = type === "WITHDRAW" || type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT";
-      const kindClass = type === "WITHDRAW" ? "kind-withdraw" : type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT" ? "kind-exchange-out" : type === "EXCHANGE_IN" ? "kind-exchange-in" : "";
-      const isWalletEvent = type === "WALLET_CREATED" || type === "WALLET_CLOSED";
-      const label = ({
-        WALLET_CREATED: "Wallet created",
-        WALLET_CLOSED: "Wallet closed",
-        DEPOSIT: "Deposit",
-        WITHDRAW: "Withdrawal",
-        EXCHANGE_OUT: "Exchange out",
-        EXCHANGE_IN: "Exchange in",
-        EXCHANGE_DEBIT: "Exchange out"
-      })[type] || type.replace(/_/g, " ");
-      const sign = isOutgoing ? "−" : "+";
-      return `<tr>
-        <td><span class="activity-kind ${kindClass} ${isWalletEvent ? "kind-wallet-event" : ""}">${escapeHtml(label)}</span>${operation.description ? `<span class="type-label operation-note">${escapeHtml(operation.description)}</span>` : ""}</td>
-        <td>${escapeHtml(operation.walletName)} <span class="type-label">· ${escapeHtml(operation.currencyCode)}</span></td>
-        <td>${escapeHtml(formatDate(operation.createdAtUtc))}</td>
-        <td class="align-right"><span class="operation-amount ${isOutgoing ? "is-outgoing" : ""}">${isWalletEvent ? "—" : `${sign}${escapeHtml(formatMoney(operation.amount, operation.currencyCode))}`}</span></td>
-      </tr>`;
-    }).join("");
+    updateActivitySummary();
   }
 
   function statusClass(statusCode) {
@@ -329,17 +364,37 @@
 
   function renderAuditLogs() {
     const body = $("auditTableBody");
-    if (!state.auditLogs.length) {
-      body.innerHTML = '<tr><td colspan="5" class="table-empty">No audit entries yet.</td></tr>';
-      return;
+    const visibleLogs = state.auditLogs.filter((log) =>
+      matchesPeriod(log.timestampUtc, state.activityPeriod));
+    if (!visibleLogs.length) {
+      body.innerHTML = '<tr><td colspan="5" class="table-empty">No audit entries match this period.</td></tr>';
+    } else {
+      body.innerHTML = visibleLogs.map((log) => `<tr>
+        <td><span class="activity-kind">${escapeHtml(log.method)}</span><span class="type-label">${escapeHtml(log.path)}</span></td>
+        <td>${escapeHtml(log.clientName || "Unknown client")}</td>
+        <td>${escapeHtml(formatDate(log.timestampUtc))}</td>
+        <td><span class="status-pill ${statusClass(Number(log.statusCode))}">${Number(log.statusCode)}</span></td>
+        <td class="align-right">${Number(log.durationMs)} ms</td>
+      </tr>`).join("");
     }
-    body.innerHTML = state.auditLogs.map((log) => `<tr>
-      <td><span class="activity-kind">${escapeHtml(log.method)}</span><span class="type-label">${escapeHtml(log.path)}</span></td>
-      <td>${escapeHtml(log.clientName || "Unknown client")}</td>
-      <td>${escapeHtml(formatDate(log.timestampUtc))}</td>
-      <td><span class="status-pill ${statusClass(Number(log.statusCode))}">${Number(log.statusCode)}</span></td>
-      <td class="align-right">${Number(log.durationMs)} ms</td>
-    </tr>`).join("");
+    updateActivitySummary();
+  }
+
+  function updateActivitySummary() {
+    const isHistory = state.activeActivityTab === "history";
+    const entries = isHistory ? state.operations : state.auditLogs;
+    const visibleCount = entries.filter((entry) => matchesPeriod(
+      isHistory ? entry.createdAtUtc : entry.timestampUtc,
+      state.activityPeriod
+    )).length;
+    const totalCount = entries.length;
+    const singular = isHistory ? "operation" : "audit entry";
+    const plural = isHistory ? "operations" : "audit entries";
+    const countLabel = visibleCount === 1 ? singular : plural;
+
+    $("activitySummary").textContent = visibleCount === totalCount
+      ? `${visibleCount} recent ${countLabel}`
+      : `Showing ${visibleCount} of ${totalCount} ${plural}`;
   }
 
   async function loadVersion() {
@@ -372,7 +427,6 @@
     const query = walletId ? `?walletId=${encodeURIComponent(walletId)}` : "";
     state.operations = await apiFetch(`/api/operations${query}`);
     renderOperations();
-    $("activitySummary").textContent = `${state.operations.length} recent ${state.operations.length === 1 ? "operation" : "operations"}`;
   }
 
   async function loadAuditLogs() {
@@ -602,7 +656,9 @@
       button.addEventListener("click", () => {
         const panel = $(button.dataset.activityTab === "history" ? "historyPanel" : "auditPanel");
         activateTab(activityTabs, activityPanels, button, panel);
+        state.activeActivityTab = button.dataset.activityTab;
         $("historyFilterWrap").hidden = button.dataset.activityTab !== "history";
+        updateActivitySummary();
       });
     });
 
@@ -612,6 +668,12 @@
       } catch (error) {
         notifyApiError(error);
       }
+    });
+
+    $("activityPeriodFilter").addEventListener("change", () => {
+      state.activityPeriod = $("activityPeriodFilter").value;
+      renderOperations();
+      renderAuditLogs();
     });
 
     $("exchangeFromWallet").addEventListener("change", updateExchangePreview);
