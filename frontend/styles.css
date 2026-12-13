@@ -242,6 +242,8 @@ tbody tr:hover { background: rgba(255,255,255,.018); }
 .activity-kind::before { display: inline-grid; width: 21px; height: 21px; place-items: center; border-radius: 7px; background: rgba(131,240,194,.08); color: var(--mint); font-size: 11px; content: "↓"; }
 .activity-kind.kind-withdraw::before, .activity-kind.kind-exchange-out::before { background: rgba(244,197,124,.09); color: var(--amber); content: "↑"; }
 .activity-kind.kind-exchange-in::before { background: rgba(134,169,255,.1); color: var(--blue); content: "↗"; }
+.activity-kind.kind-wallet-event::before { background: rgba(167,185,210,.09); color: #aab6c8; content: "·"; }
+.operation-note { display: block; margin: 3px 0 0 29px; white-space: normal; }
 .operation-amount { color: #d6e0ed; font-variant-numeric: tabular-nums; }
 .operation-amount.is-outgoing { color: #f0ad9c; }
 .type-label { color: var(--faint); font-size: 8px; }

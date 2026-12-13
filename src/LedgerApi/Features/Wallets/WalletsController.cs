@@ -116,6 +116,14 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
         };
 
         dbContext.Wallets.Add(wallet);
+        dbContext.LedgerOperations.Add(new LedgerOperation
+        {
+            Wallet = wallet,
+            OperationType = LedgerOperationTypes.WalletCreated,
+            Amount = 0m,
+            CurrencyCode = wallet.CurrencyCode,
+            Description = "Wallet created."
+        });
         await dbContext.SaveChangesAsync(cancellationToken);
 
         var response = await CreateResponseAsync(wallet, cancellationToken);
@@ -154,7 +162,7 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [EndpointCatalogMetadata("Deletes a zero-balance wallet without ledger history.", true)]
+    [EndpointCatalogMetadata("Archives a zero-balance wallet while preserving its ledger history.", true)]
     public async Task<IActionResult> DeleteWallet(int id, CancellationToken cancellationToken)
     {
         if (id < 1)
@@ -169,19 +177,25 @@ public sealed class WalletsController(AppDbContext dbContext) : ControllerBase
             return NotFound();
         }
 
+        if (!wallet.IsActive)
+        {
+            return NoContent();
+        }
+
         if (wallet.Balance != 0m)
         {
-            return Conflict(new { error = "A wallet with a non-zero balance cannot be deleted." });
+            return Conflict(new { error = "A wallet with a non-zero balance cannot be archived." });
         }
 
-        var hasLedgerHistory = await dbContext.LedgerOperations
-            .AnyAsync(operation => operation.WalletId == id, cancellationToken);
-        if (hasLedgerHistory)
+        wallet.IsActive = false;
+        dbContext.LedgerOperations.Add(new LedgerOperation
         {
-            return Conflict(new { error = "A wallet with ledger history cannot be deleted." });
-        }
-
-        dbContext.Wallets.Remove(wallet);
+            WalletId = wallet.Id,
+            OperationType = LedgerOperationTypes.WalletClosed,
+            Amount = 0m,
+            CurrencyCode = wallet.CurrencyCode,
+            Description = "Wallet archived; ledger history retained."
+        });
         await dbContext.SaveChangesAsync(cancellationToken);
         return NoContent();
     }

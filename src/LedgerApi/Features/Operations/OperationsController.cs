@@ -58,6 +58,11 @@ public sealed class OperationsController(
             return NotFound(new { error = "Wallet not found." });
         }
 
+        if (!wallet.IsActive)
+        {
+            return Conflict(new { error = "Inactive wallets cannot be used for new operations." });
+        }
+
         wallet.Balance += request.Amount;
         var operation = new LedgerOperation
         {
@@ -101,6 +106,11 @@ public sealed class OperationsController(
         if (wallet is null)
         {
             return NotFound(new { error = "Wallet not found." });
+        }
+
+        if (!wallet.IsActive)
+        {
+            return Conflict(new { error = "Inactive wallets cannot be used for new operations." });
         }
 
         if (wallet.Balance < request.Amount)
@@ -174,13 +184,18 @@ public sealed class OperationsController(
         var walletCurrencies = await dbContext.Wallets
             .AsNoTracking()
             .Where(wallet => wallet.Id == request.FromWalletId || wallet.Id == request.ToWalletId)
-            .Select(wallet => new { wallet.Id, wallet.CurrencyCode })
+            .Select(wallet => new { wallet.Id, wallet.CurrencyCode, wallet.IsActive })
             .ToListAsync(cancellationToken);
         var fromCurrency = walletCurrencies.SingleOrDefault(wallet => wallet.Id == request.FromWalletId);
         var toCurrency = walletCurrencies.SingleOrDefault(wallet => wallet.Id == request.ToWalletId);
         if (fromCurrency is null || toCurrency is null)
         {
             return NotFound(new { error = "Source or destination wallet not found." });
+        }
+
+        if (!fromCurrency.IsActive || !toCurrency.IsActive)
+        {
+            return Conflict(new { error = "Inactive wallets cannot be used for new operations." });
         }
 
         var convertedAmount = await exchangeRateService.ConvertAsync(
@@ -197,6 +212,11 @@ public sealed class OperationsController(
         if (sourceWallet is null || destinationWallet is null)
         {
             return NotFound(new { error = "Source or destination wallet not found." });
+        }
+
+        if (!sourceWallet.IsActive || !destinationWallet.IsActive)
+        {
+            return Conflict(new { error = "Inactive wallets cannot be used for new operations." });
         }
 
         if (sourceWallet.Balance < request.Amount)

@@ -200,17 +200,18 @@
 
   function renderWallets() {
     const grid = $("walletGrid");
-    $("walletCount").textContent = state.wallets.length;
-    if (!state.wallets.length) {
+    const activeWallets = state.wallets.filter((wallet) => wallet.isActive);
+    $("walletCount").textContent = activeWallets.length;
+    if (!activeWallets.length) {
       grid.innerHTML = `<div class="empty-state">
         <span class="empty-state-icon" aria-hidden="true">＋</span>
-        <strong>No wallets yet</strong>
-        <span>Create a wallet to start tracking your money.</span>
+        <strong>${state.wallets.length ? "No active wallets" : "No wallets yet"}</strong>
+        <span>${state.wallets.length ? "Create a wallet to start tracking your money again." : "Create a wallet to start tracking your money."}</span>
       </div>`;
       return;
     }
 
-    grid.innerHTML = state.wallets.map((wallet, index) => {
+    grid.innerHTML = activeWallets.map((wallet, index) => {
       const limits = wallet.activeSpendingLimits || [];
       const limitMarkup = limits.length
         ? `<div class="wallet-limits">${limits.map((limit) => {
@@ -231,7 +232,7 @@
         <div class="wallet-card-top">
           <span class="currency-badge ${currencyClass(wallet.currencyCode)}">${escapeHtml(wallet.currencyCode)}</span>
           <span class="wallet-status">${wallet.isActive ? "Active" : "Inactive"}</span>
-          <button class="delete-wallet" type="button" data-delete-wallet="${Number(wallet.id)}" aria-label="Delete ${escapeHtml(wallet.name)}" title="Delete wallet">×</button>
+          <button class="delete-wallet" type="button" data-delete-wallet="${Number(wallet.id)}" aria-label="Archive ${escapeHtml(wallet.name)}" title="Archive wallet">×</button>
         </div>
         <div class="wallet-name-row"><h3 class="wallet-name" title="${escapeHtml(wallet.name)}">${escapeHtml(wallet.name)}</h3></div>
         <p class="wallet-balance">${escapeHtml(formatMoney(wallet.balance, wallet.currencyCode))}</p>
@@ -263,14 +264,15 @@
     const previousWithdraw = $("withdrawWallet").value;
     const previousFilter = $("historyWalletFilter").value;
 
-    const sourceDefault = state.wallets[0] ? String(state.wallets[0].id) : "";
-    const destinationDefault = state.wallets[1]
-      ? String(state.wallets[1].id)
+    const activeWallets = state.wallets.filter((wallet) => wallet.isActive);
+    const sourceDefault = activeWallets[0] ? String(activeWallets[0].id) : "";
+    const destinationDefault = activeWallets[1]
+      ? String(activeWallets[1].id)
       : sourceDefault;
-    setSelectOptions($("exchangeFromWallet"), state.wallets, previousFrom || sourceDefault);
-    setSelectOptions($("exchangeToWallet"), state.wallets, previousTo || destinationDefault);
-    setSelectOptions($("depositWallet"), state.wallets, previousDeposit);
-    setSelectOptions($("withdrawWallet"), state.wallets, previousWithdraw);
+    setSelectOptions($("exchangeFromWallet"), activeWallets, previousFrom || sourceDefault);
+    setSelectOptions($("exchangeToWallet"), activeWallets, previousTo || destinationDefault);
+    setSelectOptions($("depositWallet"), activeWallets, previousDeposit);
+    setSelectOptions($("withdrawWallet"), activeWallets, previousWithdraw);
     $("historyWalletFilter").innerHTML = '<option value="">All wallets</option>' +
       state.wallets.map((wallet) => `<option value="${Number(wallet.id)}">${escapeHtml(wallet.name)} · ${escapeHtml(wallet.currencyCode)}</option>`).join("");
     if (state.wallets.some((wallet) => String(wallet.id) === String(previousFilter))) {
@@ -299,13 +301,22 @@
       const type = operation.operationType || "";
       const isOutgoing = type === "WITHDRAW" || type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT";
       const kindClass = type === "WITHDRAW" ? "kind-withdraw" : type === "EXCHANGE_OUT" || type === "EXCHANGE_DEBIT" ? "kind-exchange-out" : type === "EXCHANGE_IN" ? "kind-exchange-in" : "";
-      const label = ({ DEPOSIT: "Deposit", WITHDRAW: "Withdrawal", EXCHANGE_OUT: "Exchange out", EXCHANGE_IN: "Exchange in", EXCHANGE_DEBIT: "Exchange out" })[type] || type.replace(/_/g, " ");
+      const isWalletEvent = type === "WALLET_CREATED" || type === "WALLET_CLOSED";
+      const label = ({
+        WALLET_CREATED: "Wallet created",
+        WALLET_CLOSED: "Wallet closed",
+        DEPOSIT: "Deposit",
+        WITHDRAW: "Withdrawal",
+        EXCHANGE_OUT: "Exchange out",
+        EXCHANGE_IN: "Exchange in",
+        EXCHANGE_DEBIT: "Exchange out"
+      })[type] || type.replace(/_/g, " ");
       const sign = isOutgoing ? "−" : "+";
       return `<tr>
-        <td><span class="activity-kind ${kindClass}">${escapeHtml(label)}</span></td>
+        <td><span class="activity-kind ${kindClass} ${isWalletEvent ? "kind-wallet-event" : ""}">${escapeHtml(label)}</span>${operation.description ? `<span class="type-label operation-note">${escapeHtml(operation.description)}</span>` : ""}</td>
         <td>${escapeHtml(operation.walletName)} <span class="type-label">· ${escapeHtml(operation.currencyCode)}</span></td>
         <td>${escapeHtml(formatDate(operation.createdAtUtc))}</td>
-        <td class="align-right"><span class="operation-amount ${isOutgoing ? "is-outgoing" : ""}">${sign}${escapeHtml(formatMoney(operation.amount, operation.currencyCode))}</span></td>
+        <td class="align-right"><span class="operation-amount ${isOutgoing ? "is-outgoing" : ""}">${isWalletEvent ? "—" : `${sign}${escapeHtml(formatMoney(operation.amount, operation.currencyCode))}`}</span></td>
       </tr>`;
     }).join("");
   }
@@ -345,7 +356,8 @@
   }
 
   async function loadWallets() {
-    state.wallets = await apiFetch("/api/wallets");
+    const wallets = await apiFetch("/api/wallets");
+    state.wallets = wallets.filter((wallet) => wallet.isActive);
     renderWallets();
     populateWalletSelects();
   }
@@ -495,10 +507,10 @@
 
   async function deleteWallet(walletId) {
     const wallet = state.wallets.find((item) => item.id === walletId);
-    if (!wallet || !window.confirm(`Delete “${wallet.name}”? A wallet with a balance or ledger history cannot be deleted.`)) return;
+    if (!wallet || !window.confirm(`Archive “${wallet.name}” from active wallets? Its balance must be zero. Ledger history will be preserved.`)) return;
     try {
       await apiFetch(`/api/wallets/${walletId}`, { method: "DELETE" });
-      notify(`${wallet.name} was deleted.`, "success", "Wallet removed");
+      notify(`${wallet.name} was archived. Its ledger history has been preserved.`, "success", "Wallet archived");
       await refreshPrivatePanels();
     } catch (error) {
       notifyApiError(error);

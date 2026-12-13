@@ -2,6 +2,8 @@ namespace LedgerApi.Domain;
 
 public static class LedgerOperationTypes
 {
+    public const string WalletCreated = "WALLET_CREATED";
+    public const string WalletClosed = "WALLET_CLOSED";
     public const string Deposit = "DEPOSIT";
     public const string Withdrawal = "WITHDRAW";
     public const string ExchangeDebit = "EXCHANGE_DEBIT";
